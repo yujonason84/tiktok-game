@@ -1,43 +1,89 @@
 const express = require('express');
 const http = require('http');
-const {Server} = require('socket.io');
-const {WebcastPushConnection} = require('tiktok-live-connector');
+const { Server } = require('socket.io');
+const tiktokConnector = require('tiktok-live-connector');
+
+const WebcastPushConnection =
+    tiktokConnector.WebcastPushConnection || tiktokConnector;
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-//設定前端靜態檔案資料夾
 app.use(express.static('public'));
 
-//填入你要串聯的TikTok 直播主帳號(例如username)
-const tiktokUsername = 'yrcuii0239';
-const tiktokTv = new WebcastPushConnection(tiktokUsername);
+const tiktokUsername = process.env.TIKTOK_USERNAME || '你的TikTok帳號ID';
+let tiktokTv = null;
 
-tiktokTv.connect ().then(state => {
-    console.log(`已成功連線到直播間: ${state.roomId}`);
-}).catch(err => {
-    console.error('連線失敗:', err);
-});
-
-//監聽禮物事件
-tiktokTv.on('gift', (data) => {
-    //當收到連續送禮（Combo）或禮物結束時觸發，避免重複計算
-    if (data,giftType === 1&& !data.repeatEnd){
+function startTikTokListener(username) {
+    if (!username || username === '你的TikTok帳號ID') {
+        console.warn('尚未設定有效的 TIKTOK_USERNAME，僅啟動網頁與 Socket.io 伺服器。');
         return;
     }
 
-    const giftData ={
-        username: data.uniqueId,
-        nickname: data.nickname,
-        giftName: data.giftName,
-        diamondCount: data.diamondCount * data.repeatCount, //計算總鑽石數量
-    };
+    tiktokTv = new WebcastPushConnection(username, {
+        processInitialData: true,
+        enableExtendedGiftInfo: true,
+    });
 
-    //透過 WebSocket 廣播給所有前端網頁
-    io.emit('gift', giftData);
+    tiktokTv
+        .connect()
+        .then((state) => {
+            console.log(`已成功連線到直播間: ${state.roomId} (@${username})`);
+        })
+        .catch((err) => {
+            console.error(
+                'TikTok 連線失敗（若目前未開播或帳號無直播屬正常現象）:',
+                err && err.message ? err.message : err
+            );
+        });
+
+    tiktokTv.on('gift', (data) => {
+        if (data.giftType === 1 && !data.repeatEnd) {
+            return;
+        }
+
+        const repeatCount = Number(data.repeatCount) || 1;
+        const diamondCount = Number(data.diamondCount) || 1;
+
+        const giftData = {
+            username: data.uniqueId || 'anonymous',
+            nickname: data.nickname || data.uniqueId || '觀眾',
+            giftName: data.giftName || '禮物',
+            diamondCount: diamondCount * repeatCount,
+            repeatCount,
+        };
+
+        io.emit('tiktokGift', giftData);
+    });
+
+    tiktokTv.on('disconnected', () => {
+        console.warn('與 TikTok 直播間連線中斷。');
+    });
+
+    tiktokTv.on('error', (err) => {
+        console.error('TikTok 連線發生錯誤:', err && err.message ? err.message : err);
+    });
+}
+
+io.on('connection', (socket) => {
+    console.log(`前端畫面已連線: ${socket.id}`);
+
+    // 支援前端或測試用事件觸發模擬送禮
+    socket.on('testGift', (payload) => {
+        io.emit('tiktokGift', {
+            username: payload?.username || 'tester',
+            nickname: payload?.nickname || '測試觀眾',
+            giftName: payload?.giftName || '玫瑰',
+            diamondCount: Number(payload?.diamondCount) || 1,
+            repeatCount: 1,
+        });
+    });
 });
 
-server.listen(3000, () => {
-    console.log('伺服器已啟動，監聽 http://localhost:3000');
+startTikTokListener(tiktokUsername);
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+    console.log(`伺服器執行中，Port: ${PORT}`);
 });
