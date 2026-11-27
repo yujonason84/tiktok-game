@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>TikTok 贈禮互動遊戲</title>
+    <style>
+        body {
+            margin: 0;
+            background: transparent; /* 讓 OBS 背景透明 */
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            color: white;
+        }
+        #game-container {
+            width: 800px;
+            height: 200px;
+            border-bottom: 5px solid white;
+            position: relative;
+            margin: 50px auto;
+        }
+        #player {
+            width: 60px;
+            height: 60px;
+            background: #fe2c55; /* TikTok 紅色 */
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 60px;
+            font-weight: bold;
+            transition: left 0.3s ease-out;
+        }
+        #log {
+            text-align: center;
+            font-size: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="log">等待觀眾送禮物互動...</div>
+    
+    <div id="game-container">
+        <div id="player">🚀</div>
+    </div>
+
+    <!-- 引入 Socket.io 用來接收後端資料 -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const player = document.getElementById('player');
+        const log = document.getElementById('log');
+
+        let currentPosition = 0; // 角色目前位置 (px)
+
+        // 接收來自 Node.js 伺服器的禮物事件
+        socket.on('tiktokGift', (data) => {
+            log.innerText = `${data.nickname} 送出了 ${data.giftName}（價值 ${data.diamondCount} 鑽石）！`;
+
+            // 根據禮物的鑽石價值來決定前進多遠
+            let moveStep = data.diamondCount * 5; 
+            currentPosition += moveStep;
+
+            // 限制不要跑出畫面
+            if (currentPosition > 740) currentPosition = 740;
+
+            // 移動角色
+            player.style.left = currentPosition + 'px';
+        });
+    </script>
+</body>
+</html>
