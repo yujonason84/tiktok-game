@@ -12,11 +12,11 @@ const io = new Server(server);
 
 app.use(express.static('public'));
 
-const tiktokUsername = process.env.TIKTOK_USERNAME || '你的TikTok帳號ID';
+const tiktokUsername = process.env.TIKTOK_USERNAME || 'yrcuii0239';
 let tiktokTv = null;
 
 function startTikTokListener(username) {
-    if (!username || username === '你的TikTok帳號ID') {
+    if (!username || username === 'yrcuii0239') {
         console.warn('尚未設定有效的 TIKTOK_USERNAME，僅啟動網頁與 Socket.io 伺服器。');
         return;
     }
