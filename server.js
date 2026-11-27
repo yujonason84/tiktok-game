@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const {Server} = require('socket.io');
-const (WebSocketServer) = require('tiktok-live-connector');
+const {WebSocketServer} = require('tiktok-live-connector');
 
 const app = express();
 const server = http.createServer(app);
