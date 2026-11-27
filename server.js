@@ -1,7 +1,7 @@
 const express = require('express');
 const http = require('http');
 const {Server} = require('socket.io');
-const {WebSocketServer} = require('tiktok-live-connector');
+const {WebcastPushConnection} = require('tiktok-live-connector');
 
 const app = express();
 const server = http.createServer(app);
@@ -12,7 +12,7 @@ app.use(express.static('public'));
 
 //填入你要串聯的TikTok 直播主帳號(例如username)
 const tiktokUsername = 'yrcuii0239';
-const tiktokTv = new WebSocketServer(tiktokUsername);
+const tiktokTv = new WebcastPushConnection(tiktokUsername);
 
 tiktokTv.connect ().then(state => {
     console.log(`已成功連線到直播間: ${state.roomId}`);
